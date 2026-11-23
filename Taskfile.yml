@@ -9,12 +9,17 @@ vars:
   BUF_VERSION: v1.75.0
   PROTOC_GEN_GO_VERSION: v1.36.12
   PROTOC_GEN_GO_GRPC_VERSION: v1.6.2
+  HAS_PROTO: >-
+    [ -d proto ] && [ -n "$(find proto -type f -name '*.proto' -print -quit)" ]
 
 tasks:
   gen:
     desc: Generate Go and gRPC bindings with Buf
-    deps: [install:buf]
+    preconditions:
+      - sh: '{{.HAS_PROTO}}'
+        msg: Add a .proto file under proto/ before running generation.
     cmds:
+      - task: install:buf
       - GOBIN="{{.BIN_DIR}}" go install google.golang.org/protobuf/cmd/protoc-gen-go@{{.PROTOC_GEN_GO_VERSION}}
       - GOBIN="{{.BIN_DIR}}" go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@{{.PROTOC_GEN_GO_GRPC_VERSION}}
       - |
@@ -22,30 +27,42 @@ tasks:
         staging=$(mktemp -d)
         trap 'rm -rf "$staging"' EXIT
         PATH="{{.BIN_DIR}}:$PATH" "{{.BIN_DIR}}/buf" generate -o "$staging"
-        output="$staging/pkg/proto/inventory/v1"
-        go run ./scripts/strip-go-comments.go -- "$output"/*.pb.go
-        mkdir -p pkg/proto/inventory/v1
-        rm -f pkg/proto/inventory/v1/*.pb.go
-        cp "$output"/*.pb.go pkg/proto/inventory/v1/
+        output="$staging/pkg/proto"
+        find "$output" -type f -name '*.pb.go' -exec go run ./scripts/strip-go-comments.go -- {} +
+        mkdir -p pkg/proto
+        find pkg/proto -type f -name '*.pb.go' -delete
+        cp -R "$output"/. pkg/proto/
 
   fmt:
-    desc: Format Protobuf and Go helper files
+    desc: Format Go source and any Protobuf files
+    cmds:
+      - go fmt ./...
+      - task: proto:fmt
+        if: '{{.HAS_PROTO}}'
+
+  proto:fmt:
+    internal: true
     deps: [install:buf]
     cmds:
       - '"{{.BIN_DIR}}/buf" format -w'
-      - gofmt -w scripts
 
   lint:
-    desc: Lint Protobuf and Go source
+    desc: Lint Go source and any Protobuf files
+    cmds:
+      - task: proto:lint
+        if: '{{.HAS_PROTO}}'
+      - task: lint:go
+
+  proto:lint:
+    internal: true
     deps: [install:buf]
     cmds:
       - '"{{.BIN_DIR}}/buf" lint'
-      - task: lint:go
 
   build:
     desc: Compile Go packages
     cmds:
-      - go build -mod=readonly ./...
+      - go build -mod=readonly -o "{{.BIN_DIR}}/" ./...
 
   install:buf:
     internal: true
@@ -79,6 +96,7 @@ tasks:
     desc: Verify generated code and module metadata against Git
     cmds:
       - task: gen
+        if: '{{.HAS_PROTO}}'
       - task: tidy
       - |
         set -eu
