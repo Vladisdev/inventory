@@ -1,0 +1,89 @@
+version: '3'
+
+env:
+  GOWORK: 'off'
+
+vars:
+  BIN_DIR: '{{.TASKFILE_DIR}}/bin'
+  GOLANGCI_LINT_VERSION: v2.15.0
+  BUF_VERSION: v1.75.0
+  PROTOC_GEN_GO_VERSION: v1.36.12
+  PROTOC_GEN_GO_GRPC_VERSION: v1.6.2
+
+tasks:
+  gen:
+    desc: Generate Go and gRPC bindings with Buf
+    deps: [install:buf]
+    cmds:
+      - GOBIN="{{.BIN_DIR}}" go install google.golang.org/protobuf/cmd/protoc-gen-go@{{.PROTOC_GEN_GO_VERSION}}
+      - GOBIN="{{.BIN_DIR}}" go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@{{.PROTOC_GEN_GO_GRPC_VERSION}}
+      - |
+        set -eu
+        staging=$(mktemp -d)
+        trap 'rm -rf "$staging"' EXIT
+        PATH="{{.BIN_DIR}}:$PATH" "{{.BIN_DIR}}/buf" generate -o "$staging"
+        output="$staging/pkg/proto/inventory/v1"
+        go run ./scripts/strip-go-comments.go -- "$output"/*.pb.go
+        mkdir -p pkg/proto/inventory/v1
+        rm -f pkg/proto/inventory/v1/*.pb.go
+        cp "$output"/*.pb.go pkg/proto/inventory/v1/
+
+  fmt:
+    desc: Format Protobuf and Go helper files
+    deps: [install:buf]
+    cmds:
+      - '"{{.BIN_DIR}}/buf" format -w'
+      - gofmt -w scripts
+
+  lint:
+    desc: Lint Protobuf and Go source
+    deps: [install:buf]
+    cmds:
+      - '"{{.BIN_DIR}}/buf" lint'
+      - task: lint:go
+
+  build:
+    desc: Compile Go packages
+    cmds:
+      - go build -mod=readonly ./...
+
+  install:buf:
+    internal: true
+    cmds:
+      - GOBIN="{{.BIN_DIR}}" go install github.com/bufbuild/buf/cmd/buf@{{.BUF_VERSION}}
+
+  lint:go:
+    internal: true
+    cmds:
+      - GOBIN="{{.BIN_DIR}}" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+      - '"{{.BIN_DIR}}/golangci-lint" run'
+
+  test:
+    desc: Run Go tests
+    cmds:
+      - go test -mod=readonly ./...
+
+  tidy:
+    desc: Tidy Go module dependencies
+    cmds:
+      - go mod tidy
+
+  check:
+    desc: Lint, test, and build the module
+    cmds:
+      - task: lint
+      - task: test
+      - task: build
+
+  check:generated:
+    desc: Verify generated code and module metadata against Git
+    cmds:
+      - task: gen
+      - task: tidy
+      - |
+        set -eu
+        changes=$(git status --porcelain --untracked-files=all -- pkg go.mod go.sum)
+        if [ -n "$changes" ]; then
+          printf '%s\n' "$changes" >&2
+          exit 1
+        fi

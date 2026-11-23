@@ -1,0 +1,10 @@
+version: "2"
+
+run:
+  allow-parallel-runners: true
+  modules-download-mode: readonly
+
+linters:
+  exclusions:
+    paths:
+      - '^pkg/proto/[^/]+/v1/[^/]+\.pb\.go$'
