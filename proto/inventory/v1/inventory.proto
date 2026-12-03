@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package inventory.v1;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+option go_package = "github.com/Vladisdev/inventory_service/proto/inventory/v1;inventoryv1";
+
+// InventoryService is the service for inventory service.
+service InventoryService {
+  // GetPart returns the info about part by UUID.
+  rpc GetPart(GetPartRequest) returns (GetPartResponse);
+  // ListParts returns list of parts with filters.
+  rpc ListParts(ListPartsRequest) returns (ListPartsResponse);
+}
+
+message GetPartRequest {
+  string uuid = 1;
+}
+
+message GetPartResponse {
+  Part part = 1;
+}
+
+message ListPartsRequest {
+  PartsFilter filter = 1;
+}
+
+message ListPartsResponse {
+  repeated Part part = 1;
+}
+
+message PartsFilter {
+  repeated string uuids = 1;
+  repeated string names = 2;
+  repeated Category categories = 3;
+  repeated string manufacturer_countries = 4;
+  repeated string tags = 5;
+}
+
+// Структура детали
+message Part {
+  // UUID детали
+  string uuid = 1;
+  // Название детали
+  string name = 2;
+  // Описание детали
+  string description = 3;
+  // Цена за единицу детали
+  double price = 4;
+  // Количество на складе
+  int64 stock_quantity = 5;
+  // Категория товара
+  Category category = 6;
+  // Размеры
+  Dimensions dimensions = 7;
+  // Информация о производителе
+  Manufacturer manufacturer = 8;
+  // Теги для быстрого поиска
+  repeated string tags = 9;
+  // Метаданные
+  map<string, Value> metadata = 10;
+  // Дата создания
+  google.protobuf.Timestamp created_at = 11;
+  // Дата обновления
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+enum Category {
+  UNKNOWN = 0;
+  ENGINE = 1;
+  FUEL = 2;
+  PORTHOLE = 3;
+  WING = 4;
+}
+
+message Dimensions {
+  // Length in sm
+  double length = 1;
+  // Width in sm
+  double  width = 2;
+  // Height in sm
+  double height = 3;
+  // Weight in kg
+  double weight = 4;
+}
+
+message Manufacturer {
+  // Name of manufacturer
+  string name = 1;
+  // Country of creator
+  string country = 2;
+  // Website of creator
+  string website = 3;
+}
+
+message Value {
+  oneof value {
+    string string_value = 1;
+    int64 int64_value = 2;
+    double double_value = 3;
+    bool bool_value = 4;
+  }
+}
+
