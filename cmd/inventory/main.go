@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	inventoryv1 "github.com/Vladisdev/inventory_service/pkg/proto/inventory/v1"
+	inventoryv1 "github.com/Vladisdev/inventory/pkg/proto/inventory/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/reflection"

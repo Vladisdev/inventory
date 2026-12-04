@@ -19,7 +19,7 @@ From the repository root, use Go 1.27.1 and [Task](https://taskfile.dev/).
 ## Releases
 
 Set `origin` to the standalone remote matching the module path
-(`git@github.com:Vladisdev/inventory_service.git`). Run `task check:generated`
+(`git@github.com:Vladisdev/inventory.git`). Run `task check:generated`
 and `task check` on the release commit, then tag and push it.
 
 ```sh

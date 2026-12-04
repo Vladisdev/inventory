@@ -4,7 +4,7 @@ package inventory.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Vladisdev/inventory_service/proto/inventory/v1;inventoryv1";
+option go_package = "github.com/Vladisdev/inventory/pkg/proto/inventory/v1;inventoryv1";
 
 // InventoryService is the service for inventory service.
 service InventoryService {
