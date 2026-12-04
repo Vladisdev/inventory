@@ -1,4 +1,4 @@
-module github.com/Vladisdev/inventory_service
+module github.com/Vladisdev/inventory
 
 go 1.27.1
 
