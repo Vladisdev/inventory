@@ -3,7 +3,6 @@ syntax = "proto3";
 package inventory.v1;
 
 import "google/protobuf/timestamp.proto";
-import "google/protobuf/wrappers.proto";
 
 option go_package = "github.com/Vladisdev/inventory_service/proto/inventory/v1;inventoryv1";
 
@@ -68,11 +67,11 @@ message Part {
 }
 
 enum Category {
-  UNKNOWN = 0;
-  ENGINE = 1;
-  FUEL = 2;
-  PORTHOLE = 3;
-  WING = 4;
+  CATEGORY_UNKNOWN_UNSPECIFIED = 0;
+  CATEGORY_ENGINE = 1;
+  CATEGORY_FUEL = 2;
+  CATEGORY_PORTHOLE = 3;
+  CATEGORY_WING = 4;
 }
 
 message Dimensions {
