@@ -2,6 +2,8 @@
 
 Add your gRPC contract under `proto/`, then run `task gen` and `task tidy`.
 Buf writes Go bindings under `pkg/proto/` using the same directory structure.
+Request validation uses Protovalidate. Generation also exports Protobuf schemas
+to `bin/proto-deps/` for editor import paths.
 
 From the repository root, use Go 1.27.1 and [Task](https://taskfile.dev/).
 

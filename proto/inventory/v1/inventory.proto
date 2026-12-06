@@ -3,6 +3,7 @@ syntax = "proto3";
 package inventory.v1;
 
 import "google/protobuf/timestamp.proto";
+import "buf/validate/validate.proto";
 
 option go_package = "github.com/Vladisdev/inventory/pkg/proto/inventory/v1;inventoryv1";
 
@@ -15,7 +16,7 @@ service InventoryService {
 }
 
 message GetPartRequest {
-  string uuid = 1;
+  string uuid = 1 [(buf.validate.field).string.uuid = true];
 }
 
 message GetPartResponse {
@@ -27,11 +28,11 @@ message ListPartsRequest {
 }
 
 message ListPartsResponse {
-  repeated Part part = 1;
+  repeated Part parts = 1;
 }
 
 message PartsFilter {
-  repeated string uuids = 1;
+  repeated string uuids = 1 [(buf.validate.field).repeated.items.string.uuid = true];
   repeated string names = 2;
   repeated Category categories = 3;
   repeated string manufacturer_countries = 4;

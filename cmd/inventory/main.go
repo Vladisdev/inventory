@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Vladisdev/inventory/internal/interceptor"
 	inventoryv1 "github.com/Vladisdev/inventory/pkg/proto/inventory/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -88,7 +89,7 @@ func (s *inventoryService) ListParts(_ context.Context, req *inventoryv1.ListPar
 
 		res = append(res, p)
 	}
-	return &inventoryv1.ListPartsResponse{Part: res}, nil
+	return &inventoryv1.ListPartsResponse{Parts: res}, nil
 }
 
 func main() {
@@ -103,7 +104,12 @@ func main() {
 		}
 	}()
 
-	s := grpc.NewServer()
+	s := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			interceptor.Logger(),
+			interceptor.GRPCValidateInterceptor(),
+		),
+	)
 	service := &inventoryService{
 		store: map[string]*inventoryv1.Part{
 			"11111111-1111-4111-8111-111111111111": {
