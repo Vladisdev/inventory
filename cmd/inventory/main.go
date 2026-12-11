@@ -18,14 +18,13 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/reflection"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const port = 50051
 
-var (
-	ErrPartNotFound = status.Error(codes.NotFound, "Item not found")
-)
+var ErrPartNotFound = status.Error(codes.NotFound, "Item not found")
 
 type inventoryService struct {
 	inventoryv1.UnimplementedInventoryServiceServer
@@ -44,7 +43,7 @@ func (s *inventoryService) GetPart(_ context.Context, req *inventoryv1.GetPartRe
 	}
 
 	return &inventoryv1.GetPartResponse{
-		Part: p,
+		Part: proto.CloneOf(p),
 	}, nil
 }
 
@@ -87,7 +86,7 @@ func (s *inventoryService) ListParts(_ context.Context, req *inventoryv1.ListPar
 			continue
 		}
 
-		res = append(res, p)
+		res = append(res, proto.CloneOf(p))
 	}
 	return &inventoryv1.ListPartsResponse{Parts: res}, nil
 }

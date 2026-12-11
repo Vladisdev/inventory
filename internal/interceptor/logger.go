@@ -27,9 +27,9 @@ func Logger() grpc.UnaryServerInterceptor {
 
 		if err != nil {
 			st, _ := status.FromError(err)
-			log.Printf("Error in %v: %v (took %v)\n", method, st.Code(), duration)
+			log.Printf("Error in %v: %+v (took %v)\n", method, st.Code(), duration)
 		} else {
-			log.Printf("Response in %v: %v (took %v)\n", method, duration, duration)
+			log.Printf("Response in %v: %v (took %v)\n", method, resp, duration)
 		}
 
 		return resp, err
