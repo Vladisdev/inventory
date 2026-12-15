@@ -10,7 +10,7 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func Logger() grpc.UnaryServerInterceptor {
+func GRPCLoggerInterceptor() grpc.UnaryServerInterceptor {
 	return func(
 		ctx context.Context,
 		req any,
@@ -18,20 +18,12 @@ func Logger() grpc.UnaryServerInterceptor {
 		handler grpc.UnaryHandler,
 	) (any, error) {
 		method := path.Base(info.FullMethod)
-
-		log.Println("Handling gRPC method:", method)
-
 		start := time.Now()
+
 		resp, err := handler(ctx, req)
 		duration := time.Since(start)
 
-		if err != nil {
-			st, _ := status.FromError(err)
-			log.Printf("Error in %v: %+v (took %v)\n", method, st.Code(), duration)
-		} else {
-			log.Printf("Response in %v: %v (took %v)\n", method, resp, duration)
-		}
-
+		log.Printf("gRPC method=%s code=%s duration=%s", method, status.Code(err), duration)
 		return resp, err
 	}
 }

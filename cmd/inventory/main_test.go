@@ -337,3 +337,37 @@ func TestInventoryService_ListParts(t *testing.T) {
 		})
 	}
 }
+
+func TestInventoryService_ListPartsSortedAndCloned(t *testing.T) {
+	svc := &inventoryService{
+		store: map[string]*inventoryv1.Part{
+			"33333333-3333-4333-8333-333333333333": {Uuid: "33333333-3333-4333-8333-333333333333", Name: "third"},
+			"11111111-1111-4111-8111-111111111111": {Uuid: "11111111-1111-4111-8111-111111111111", Name: "first"},
+			"22222222-2222-4222-8222-222222222222": {Uuid: "22222222-2222-4222-8222-222222222222", Name: "second"},
+		},
+	}
+
+	resp, err := svc.ListParts(t.Context(), &inventoryv1.ListPartsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := make([]string, 0, len(resp.Parts))
+	for _, part := range resp.Parts {
+		got = append(got, part.GetUuid())
+	}
+
+	want := []string{
+		"11111111-1111-4111-8111-111111111111",
+		"22222222-2222-4222-8222-222222222222",
+		"33333333-3333-4333-8333-333333333333",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("ListParts() UUIDs = %v; want %v", got, want)
+	}
+
+	resp.Parts[0].Name = "mutated"
+	if svc.store[want[0]].GetName() == "mutated" {
+		t.Fatal("ListParts() returned a part that aliases the store")
+	}
+}

@@ -9,6 +9,7 @@ vars:
   BUF_VERSION: v1.75.0
   PROTOC_GEN_GO_VERSION: v1.36.12
   PROTOC_GEN_GO_GRPC_VERSION: v1.6.2
+  PROTO_BREAKING_BASE: '.git#tag=v1.0.4'
   HAS_PROTO: >-
     [ -d proto ] && [ -n "$(find proto -type f -name '*.proto' -print -quit)" ]
 
@@ -29,7 +30,6 @@ tasks:
         trap 'rm -rf "$staging"' EXIT
         PATH="{{.BIN_DIR}}:$PATH" "{{.BIN_DIR}}/buf" generate -o "$staging"
         output="$staging/pkg/proto"
-        find "$output" -type f -name '*.pb*.go' -exec go run ./scripts/strip-go-comments.go -- {} +
         mkdir -p pkg/proto
         find pkg/proto -type f -name '*.pb*.go' -delete
         cp -R "$output"/. pkg/proto/
@@ -40,6 +40,13 @@ tasks:
       - go fmt ./...
       - task: proto:fmt
         if: '{{.HAS_PROTO}}'
+
+  fmt:check:
+    desc: Verify Go and Protobuf formatting
+    deps: [install:buf]
+    cmds:
+      - test -z "$(gofmt -l cmd internal pkg)"
+      - '"{{.BIN_DIR}}/buf" format -d --exit-code'
 
   proto:fmt:
     internal: true
@@ -60,6 +67,12 @@ tasks:
     cmds:
       - '"{{.BIN_DIR}}/buf" lint'
 
+  proto:breaking:
+    desc: Check Protobuf compatibility against the previous release
+    deps: [install:buf]
+    cmds:
+      - '"{{.BIN_DIR}}/buf" breaking --against "{{.PROTO_BREAKING_BASE}}"'
+
   build:
     desc: Compile Go packages
     cmds:
@@ -77,9 +90,9 @@ tasks:
       - '"{{.BIN_DIR}}/golangci-lint" run'
 
   test:
-    desc: Run Go tests
+    desc: Run Go tests with the race detector
     cmds:
-      - go test -mod=readonly ./...
+      - go test -race -mod=readonly ./...
 
   tidy:
     desc: Tidy Go module dependencies
@@ -87,8 +100,9 @@ tasks:
       - go mod tidy
 
   check:
-    desc: Lint, test, and build the module
+    desc: Format check, lint, test, and build the module
     cmds:
+      - task: fmt:check
       - task: lint
       - task: test
       - task: build

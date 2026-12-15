@@ -2,8 +2,8 @@ syntax = "proto3";
 
 package inventory.v1;
 
-import "google/protobuf/timestamp.proto";
 import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/Vladisdev/inventory/pkg/proto/inventory/v1;inventoryv1";
 
@@ -39,31 +39,31 @@ message PartsFilter {
   repeated string tags = 5;
 }
 
-// Структура детали
+// Part structure.
 message Part {
-  // UUID детали
+  // Part UUID.
   string uuid = 1;
-  // Название детали
+  // Part name.
   string name = 2;
-  // Описание детали
+  // Part description.
   string description = 3;
-  // Цена за единицу детали
+  // Price per unit.
   double price = 4;
-  // Количество на складе
+  // Quantity in stock.
   int64 stock_quantity = 5;
-  // Категория товара
+  // Part category.
   Category category = 6;
-  // Размеры
+  // Dimensions.
   Dimensions dimensions = 7;
-  // Информация о производителе
+  // Manufacturer info.
   Manufacturer manufacturer = 8;
-  // Теги для быстрого поиска
+  // Tags for quick search.
   repeated string tags = 9;
-  // Метаданные
+  // Metadata.
   map<string, Value> metadata = 10;
-  // Дата создания
+  // Creation date.
   google.protobuf.Timestamp created_at = 11;
-  // Дата обновления
+  // Update date.
   google.protobuf.Timestamp updated_at = 12;
 }
 
@@ -76,11 +76,11 @@ enum Category {
 }
 
 message Dimensions {
-  // Length in sm
+  // Length in cm
   double length = 1;
-  // Width in sm
-  double  width = 2;
-  // Height in sm
+  // Width in cm
+  double width = 2;
+  // Height in cm
   double height = 3;
   // Weight in kg
   double weight = 4;
@@ -103,4 +103,3 @@ message Value {
     bool bool_value = 4;
   }
 }
-

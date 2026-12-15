@@ -1,8 +1,8 @@
 package main
 
 import (
+	"cmp"
 	"context"
-	"fmt"
 	"log"
 	"net"
 	"os"
@@ -16,15 +16,20 @@ import (
 	inventoryv1 "github.com/Vladisdev/inventory/pkg/proto/inventory/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-const port = 50051
+const (
+	defaultGRPCAddr = ":50051"
+	shutdownTimeout = 10 * time.Second
+)
 
-var ErrPartNotFound = status.Error(codes.NotFound, "Item not found")
+var ErrPartNotFound = status.Error(codes.NotFound, "part not found")
 
 type inventoryService struct {
 	inventoryv1.UnimplementedInventoryServiceServer
@@ -51,64 +56,53 @@ func (s *inventoryService) ListParts(_ context.Context, req *inventoryv1.ListPar
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	var res []*inventoryv1.Part
+	res := make([]*inventoryv1.Part, 0, len(s.store))
 
-	uuids := req.GetFilter().GetUuids()
-	names := req.GetFilter().GetNames()
-	categories := req.GetFilter().GetCategories()
-	countries := req.GetFilter().GetManufacturerCountries()
-	tags := req.GetFilter().GetTags()
+	filter := req.GetFilter()
 	for _, p := range s.store {
-		if len(uuids) > 0 && !slices.Contains(uuids, p.GetUuid()) {
-			continue
+		if matchesFilter(p, filter) {
+			res = append(res, proto.CloneOf(p))
 		}
-
-		if len(names) > 0 && !slices.Contains(names, p.GetName()) {
-			continue
-		}
-
-		if len(categories) > 0 && !slices.Contains(categories, p.GetCategory()) {
-			continue
-		}
-
-		if len(countries) > 0 && !slices.Contains(countries, p.GetManufacturer().GetCountry()) {
-			continue
-		}
-
-		matchedTags := len(tags) == 0
-		for _, tag := range tags {
-			if slices.Contains(p.Tags, tag) {
-				matchedTags = true
-			}
-		}
-
-		if !matchedTags {
-			continue
-		}
-
-		res = append(res, proto.CloneOf(p))
 	}
+
+	slices.SortFunc(res, func(a, b *inventoryv1.Part) int {
+		return cmp.Compare(a.GetUuid(), b.GetUuid())
+	})
+
 	return &inventoryv1.ListPartsResponse{Parts: res}, nil
 }
 
+func matchesFilter(p *inventoryv1.Part, f *inventoryv1.PartsFilter) bool {
+	return matchesAny(f.GetUuids(), p.GetUuid()) &&
+		matchesAny(f.GetNames(), p.GetName()) &&
+		matchesAny(f.GetCategories(), p.GetCategory()) &&
+		matchesAny(f.GetManufacturerCountries(), p.GetManufacturer().GetCountry()) &&
+		(len(f.GetTags()) == 0 || slices.ContainsFunc(f.GetTags(), func(t string) bool {
+			return slices.Contains(p.GetTags(), t)
+		}))
+}
+
+func matchesAny[T comparable](list []T, v T) bool {
+	return len(list) == 0 || slices.Contains(list, v)
+}
+
 func main() {
-	lis, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	addr := envOr("INVENTORY_GRPC_ADDR", defaultGRPCAddr)
+
+	lis, err := net.Listen("tcp", addr)
 	if err != nil {
 		log.Fatalf("failed to listen: %v", err)
-		return
 	}
-	defer func() {
-		if err := lis.Close(); err != nil {
-			log.Printf("failed to close listener: %v", err)
-		}
-	}()
 
 	s := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(
-			interceptor.Logger(),
+			interceptor.GRPCLoggerInterceptor(),
 			interceptor.GRPCValidateInterceptor(),
 		),
 	)
+	createdAt := timestamppb.New(time.Date(2026, time.December, 1, 10, 0, 0, 0, time.UTC))
+	updatedAt := timestamppb.New(time.Date(2026, time.December, 2, 12, 0, 0, 0, time.UTC))
+
 	service := &inventoryService{
 		store: map[string]*inventoryv1.Part{
 			"11111111-1111-4111-8111-111111111111": {
@@ -124,8 +118,8 @@ func main() {
 				Metadata: map[string]*inventoryv1.Value{
 					"thrust_kn": {Value: &inventoryv1.Value_DoubleValue{DoubleValue: 45.5}},
 				},
-				CreatedAt: timestamppb.New(time.Date(2026, time.December, 1, 10, 0, 0, 0, time.UTC)),
-				UpdatedAt: timestamppb.New(time.Date(2026, time.December, 2, 12, 0, 0, 0, time.UTC)),
+				CreatedAt: createdAt,
+				UpdatedAt: updatedAt,
 			},
 			"22222222-2222-4222-8222-222222222222": {
 				Uuid:          "22222222-2222-4222-8222-222222222222",
@@ -141,8 +135,8 @@ func main() {
 					"capacity_liters": {Value: &inventoryv1.Value_Int64Value{Int64Value: 2000}},
 					"certified":       {Value: &inventoryv1.Value_BoolValue{BoolValue: true}},
 				},
-				CreatedAt: timestamppb.New(time.Date(2026, time.December, 1, 10, 0, 0, 0, time.UTC)),
-				UpdatedAt: timestamppb.New(time.Date(2026, time.December, 2, 12, 0, 0, 0, time.UTC)),
+				CreatedAt: createdAt,
+				UpdatedAt: updatedAt,
 			},
 			"33333333-3333-4333-8333-333333333333": {
 				Uuid:          "33333333-3333-4333-8333-333333333333",
@@ -157,26 +151,67 @@ func main() {
 				Metadata: map[string]*inventoryv1.Value{
 					"material": {Value: &inventoryv1.Value_StringValue{StringValue: "quartz"}},
 				},
-				CreatedAt: timestamppb.New(time.Date(2026, time.December, 1, 10, 0, 0, 0, time.UTC)),
-				UpdatedAt: timestamppb.New(time.Date(2026, time.December, 2, 12, 0, 0, 0, time.UTC)),
+				CreatedAt: createdAt,
+				UpdatedAt: updatedAt,
 			},
 		},
 	}
 
 	inventoryv1.RegisterInventoryServiceServer(s, service)
+
+	healthServer := health.NewServer()
+	healthpb.RegisterHealthServer(s, healthServer)
 	reflection.Register(s)
 
+	serveErr := make(chan error, 1)
 	go func() {
-		log.Printf("gRPC server listening at %v", lis.Addr())
-		if err := s.Serve(lis); err != nil {
-			log.Fatalf("failed to serve: %v", err)
-		}
+		serveErr <- s.Serve(lis)
 	}()
 
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, os.Interrupt, syscall.SIGTERM, syscall.SIGINT)
-	<-quit
-	log.Println("Shutting down server...")
-	s.GracefulStop()
+	log.Printf("gRPC server listening at %v", lis.Addr())
+
+	notifyCtx, notifyCancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer notifyCancel()
+
+	select {
+	case <-notifyCtx.Done():
+		log.Println("Shutting down server...")
+		healthServer.SetServingStatus("", healthpb.HealthCheckResponse_NOT_SERVING)
+		gracefulStop(s)
+	case err := <-serveErr:
+		if err != nil {
+			log.Fatalf("failed to serve: %v", err)
+		}
+		return
+	}
+
+	if err := <-serveErr; err != nil {
+		log.Printf("serve: %v", err)
+	}
+
 	log.Println("Server gracefully stopped")
+}
+
+func gracefulStop(s *grpc.Server) {
+	done := make(chan struct{})
+	go func() {
+		s.GracefulStop()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(shutdownTimeout):
+		log.Println("graceful shutdown timed out, forcing stop")
+		s.Stop()
+		<-done
+	}
+}
+
+func envOr(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+
+	return fallback
 }
